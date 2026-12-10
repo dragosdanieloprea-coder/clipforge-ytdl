@@ -12,6 +12,8 @@ import { renderer } from './render.mjs';
 const MAX_SECONDS = 3 * 60 * 60;
 const KEEP_MS = 6 * 60 * 60 * 1000;
 const KEEP_PER_VISITOR = 2;
+// Small cloud servers (Render free: 512 MB) can't run two yt-dlp processes at once, so captions wait for the download there.
+const LOW_MEM = process.env.YTDL_LOW_MEM === '1';
 
 export function ytdl(root) {
   const bin = join(root, 'tools', process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');
@@ -100,7 +102,7 @@ export function ytdl(root) {
       '--merge-output-format', 'mp4', '--progress-template', 'download:P %(progress._percent_str)s',
       '-o', join(dir, id + '.%(ext)s'), `https://www.youtube.com/watch?v=${videoId}`];
     const p = spawn(bin, args, { windowsHide: true }); j.proc = p;
-    captions(j, videoId);
+    if (LOW_MEM) j.captions = { state: 'loading' }; else captions(j, videoId);
     let err = '';
     const onLine = (line) => {
       if (line.includes('[download] Destination:')) { j.part++; j.state = 'downloading'; }
@@ -111,7 +113,7 @@ export function ytdl(root) {
     let buf = '';
     p.stdout.on('data', (d) => { buf += d; const ls = buf.split(/\r?\n/); buf = ls.pop(); ls.forEach(onLine); });
     p.stderr.on('data', (d) => { err += d; });
-    p.on('close', (code) => { if (!jobs.has(id)) return; if (code === 0 && existsSync(j.out)) extractAudio(j); else fail(j, err, code); });
+    p.on('close', (code) => { if (!jobs.has(id)) return; if (LOW_MEM) captions(j, videoId); if (code === 0 && existsSync(j.out)) extractAudio(j); else fail(j, err, code); });
     p.on('error', (e) => { j.state = 'failed'; j.error = 'yt-dlp couldn’t start: ' + e.message; });
     return j;
   }
