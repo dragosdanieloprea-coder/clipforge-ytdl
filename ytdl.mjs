@@ -24,7 +24,9 @@ export function ytdl(root) {
   const rnd = renderer(root, dir);
   const ready = () => existsSync(bin) && existsSync(ffmpeg);
   // Cloud servers: YouTube may ask datacenter addresses to sign in, so a cookies file (YTDL_COOKIES_FILE) can be passed to yt-dlp.
-  const cookies = () => { const f = process.env.YTDL_COOKIES_FILE; return f && existsSync(f) ? ['--cookies', f] : []; };
+  // YTDL_ARGS: extra yt-dlp options for the cloud server (e.g. --extractor-args youtube:player_client=...), split on spaces.
+  const extra = String(process.env.YTDL_ARGS || '').split(' ').filter(Boolean);
+  const cookies = () => { const f = process.env.YTDL_COOKIES_FILE; return [...(f && existsSync(f) ? ['--cookies', f] : []), ...extra]; };
   const owner = (req) => createHash('sha256').update(String(req.headers.cookie || '')).digest('hex');
   // Windows won't delete files a process still has open, so a running job is stopped first and cleaned up when it exits.
   const clean = (id) => { for (const f of readdirSync(dir)) if (f.startsWith(id)) try { rmSync(join(dir, f), { force: true }); } catch {} };
