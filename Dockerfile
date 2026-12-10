@@ -11,6 +11,7 @@ COPY ytdl.mjs render.mjs server.mjs ./
 RUN mkdir -p tools/fonts && ln -s "$(command -v yt-dlp)" tools/yt-dlp && ln -s /usr/bin/ffmpeg tools/ffmpeg && ln -s /usr/bin/ffprobe tools/ffprobe \
  && chown -R 1000:1000 /app
 USER 1000
-ENV PORT=7860 NODE_ENV=production
+# 512 MB servers: one yt-dlp at a time, and cap the memory of Deno (used by yt-dlp) and Node.
+ENV PORT=7860 NODE_ENV=production YTDL_LOW_MEM=1 DENO_V8_FLAGS=--max-old-space-size=160 NODE_OPTIONS=--max-old-space-size=160
 EXPOSE 7860
 CMD ["node", "server.mjs"]
